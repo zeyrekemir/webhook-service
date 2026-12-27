@@ -2,6 +2,8 @@
 
 Ein Dienst, der Ereignisse zuverlässig an andere Systeme meldet, zum Beispiel „Bestellung bezahlt“ an die Buchhaltung und das Lager. Das klingt einfach, bis der Empfänger nicht antwortet oder der eigene Server abstürzt. Dieser Dienst versucht es weiter, bis jede Nachricht angekommen ist.
 
+![Weg eines Ereignisses und Ergebnis der Vorführung: 1.000 angenommen, 1.000 angekommen](bilder/ueberblick.png)
+
 Geschrieben in TypeScript mit den Bordmitteln von Node.js 24. Zur Laufzeit wird keine fremde Bibliothek gebraucht.
 
 ## Ausprobieren
