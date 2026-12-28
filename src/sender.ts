@@ -40,7 +40,7 @@ export function createSender({ timeoutMs, allowPrivate }: SenderOptions): Send {
           headers: {
             'content-type': 'application/json',
             'content-length': Buffer.byteLength(body),
-            'user-agent': 'webhook-zusteller',
+            'user-agent': 'webhook-service',
             // Stays the same on every attempt, so receivers can drop repeats.
             'webhook-id': claim.eventId,
             'webhook-timestamp': timestamp,

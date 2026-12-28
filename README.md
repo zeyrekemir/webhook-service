@@ -2,7 +2,7 @@
 
 A service that reports events reliably to other systems, for example "order paid" to accounting and the warehouse. That sounds simple until the receiver does not answer or your own server crashes. This service keeps trying until every message has arrived.
 
-![Webhook Service at a glance](bilder/ueberblick.png)
+![Webhook Service at a glance](images/overview.png)
 
 Written in TypeScript with the built-in tools of Node.js 24. No external library is needed at runtime.
 
@@ -73,8 +73,8 @@ npm run lint
 ## Operation
 
 ```
-docker build -t webhook-zusteller .
-docker run -p 8080:8080 -v webhooks:/data -e API_TOKEN=... webhook-zusteller
+docker build -t webhook-service .
+docker run -p 8080:8080 -v webhooks:/data -e API_TOKEN=... webhook-service
 ```
 
 `API_TOKEN` needs at least 32 characters. Further settings are in `src/main.ts`.

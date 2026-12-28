@@ -1,4 +1,4 @@
-name: Prüfen
+name: Check
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  pruefen:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
