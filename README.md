@@ -1,19 +1,19 @@
-# Webhook-Zusteller
+# Webhook Service
 
-Ein Dienst, der Ereignisse zuverlässig an andere Systeme meldet, zum Beispiel „Bestellung bezahlt“ an die Buchhaltung und das Lager. Das klingt einfach, bis der Empfänger nicht antwortet oder der eigene Server abstürzt. Dieser Dienst versucht es weiter, bis jede Nachricht angekommen ist.
+A service that reports events reliably to other systems, for example "order paid" to accounting and the warehouse. That sounds simple until the receiver does not answer or your own server crashes. This service keeps trying until every message has arrived.
 
-![Webhook-Zusteller im Überblick](bilder/ueberblick.png)
+![Webhook Service at a glance](bilder/ueberblick.png)
 
-Geschrieben in TypeScript mit den Bordmitteln von Node.js 24. Zur Laufzeit wird keine fremde Bibliothek gebraucht.
+Written in TypeScript with the built-in tools of Node.js 24. No external library is needed at runtime.
 
-## Ausprobieren
+## Try it
 
 ```
 npm install
 npm run demo
 ```
 
-Die Demo schickt 1.000 Ereignisse an einen Empfänger, der 40 % aller Anfragen ablehnt:
+The demo sends 1,000 events to a receiver that rejects 40% of all requests:
 
 ```
 Events accepted:    1000
@@ -22,47 +22,47 @@ Requests needed:    1680
 Time:               5.7 s
 ```
 
-## Aufbau
+## Structure
 
 ```mermaid
 sequenceDiagram
-  participant A as Eigene Anwendung
-  participant D as Webhook-Zusteller
-  participant E as Empfänger
+  participant A as Your application
+  participant D as Webhook Service
+  participant E as Receiver
   A->>D: POST /events
-  Note over D: Ereignis und Zustellungen<br/>in einer Transaktion speichern
-  D-->>A: 202 angenommen
-  D->>E: Nachricht mit Signatur
+  Note over D: Save event and deliveries<br/>in one transaction
+  D-->>A: 202 accepted
+  D->>E: Message with signature
   E-->>D: 503
-  Note over D: warten, jedes Mal länger
-  D->>E: dieselbe Nachricht, dieselbe ID
+  Note over D: wait, longer each time
+  D->>E: same message, same ID
   E-->>D: 200
 ```
 
-| Anfrage | Zweck |
+| Request | Purpose |
 |---|---|
-| `POST /endpoints` | Empfänger anlegen. Die Antwort enthält den Schlüssel für die Signatur. |
-| `POST /events` | Ereignis melden. Mit `Idempotency-Key` ist eine Wiederholung gefahrlos. |
-| `GET /deliveries?status=failed` | Fehlgeschlagene Zustellungen ansehen |
-| `POST /deliveries/:id/retry` | Eine davon noch einmal versuchen |
+| `POST /endpoints` | Create a receiver. The response contains the key for the signature. |
+| `POST /events` | Report an event. With `Idempotency-Key` it is safe to repeat. |
+| `GET /deliveries?status=failed` | View failed deliveries |
+| `POST /deliveries/:id/retry` | Try one of them again |
 
-## Entscheidungen
+## Decisions
 
-**Mindestens einmal statt genau einmal.** Stürzt der Dienst ab, nachdem der Empfänger die Nachricht bekommen hat, aber bevor das notiert ist, wird sie erneut geschickt. Genau einmal ist über ein Netzwerk nicht erreichbar. Jede Nachricht behält deshalb ihre ID, damit Empfänger Wiederholungen erkennen.
+**At least once instead of exactly once.** If the service crashes after the receiver got the message but before that was recorded, the message is sent again. Exactly once cannot be achieved over a network. Every message therefore keeps its ID, so receivers can recognise repeats.
 
-**Aufträge auf Zeit.** Wer eine Zustellung übernimmt, bekommt sie nur für einige Sekunden. Bricht der Prozess ab, läuft die Zeit aus, und die Zustellung ist wieder frei. Meldet sich ein verspäteter Prozess doch noch, wird sein Ergebnis verworfen.
+**Jobs with a time limit.** Whoever takes on a delivery gets it only for a few seconds. If the process dies, the time runs out and the delivery is free again. If a late process reports back after all, its result is discarded.
 
-**Wartezeit mit Zufall.** Die Pausen zwischen den Versuchen verdoppeln sich und werden zufällig gestreut. Sonst würden alle wartenden Nachrichten einen gerade erholten Empfänger im selben Moment treffen.
+**Waiting time with randomness.** The pauses between attempts double and are spread randomly. Otherwise all waiting messages would hit a receiver that has just recovered at the same moment.
 
-**Ein langsamer Empfänger bremst die anderen nicht.** Pro Empfänger läuft nur eine begrenzte Zahl von Anfragen gleichzeitig.
+**A slow receiver does not slow down the others.** Only a limited number of requests per receiver run at the same time.
 
-**Schutz des internen Netzes.** Kunden bestimmen die Zieladresse selbst und könnten damit interne Systeme ansprechen lassen (SSRF). Private Adressen werden daher abgelehnt. Geprüft wird die Adresse, zu der die Verbindung wirklich aufgebaut wird, damit sich die DNS-Antwort nicht zwischen Prüfung und Verbindung ändern kann.
+**Protecting the internal network.** Customers choose the target address themselves and could use it to reach internal systems (SSRF). Private addresses are therefore rejected. The check uses the address the connection is actually made to, so the DNS answer cannot change between check and connection.
 
-**Signatur.** Jede Nachricht ist nach dem Verfahren von [Standard Webhooks](https://www.standardwebhooks.com/) mit HMAC-SHA256 signiert. Der Zeitpunkt ist mitsigniert, sodass alte Nachrichten nicht wiederverwendet werden können.
+**Signature.** Every message is signed with HMAC-SHA256 following [Standard Webhooks](https://www.standardwebhooks.com/). The timestamp is signed too, so old messages cannot be reused.
 
 ## Tests
 
-47 Tests, darunter einer, der den Prozess viermal hart beendet, während Nachrichten unterwegs sind. Alle 200 angenommenen Ereignisse müssen trotzdem ankommen.
+47 tests, including one that kills the process four times while messages are on their way. All 200 accepted events must still arrive.
 
 ```
 npm test
@@ -70,21 +70,21 @@ npm run check
 npm run lint
 ```
 
-## Betrieb
+## Operation
 
 ```
 docker build -t webhook-zusteller .
 docker run -p 8080:8080 -v webhooks:/data -e API_TOKEN=... webhook-zusteller
 ```
 
-`API_TOKEN` braucht mindestens 32 Zeichen. Weitere Einstellungen stehen in `src/main.ts`.
+`API_TOKEN` needs at least 32 characters. Further settings are in `src/main.ts`.
 
-## Grenzen
+## Limits
 
-- Die Daten liegen in SQLite. Das reicht für einen Server. Für mehrere wäre PostgreSQL der nächste Schritt.
-- Die Reihenfolge der Nachrichten ist nicht garantiert.
-- Die Schlüssel für die Signatur liegen lesbar in der Datenbank, weil sie zum Signieren gebraucht werden.
+- The data is stored in SQLite. That is enough for one server. For several, PostgreSQL would be the next step.
+- The order of messages is not guaranteed.
+- The signature keys are stored in readable form in the database because they are needed for signing.
 
 ---
 
-Mehmet Emir Zeyrek. Entwickelt mit Unterstützung von KI.
+Mehmet Emir Zeyrek. Developed with AI assistance.
